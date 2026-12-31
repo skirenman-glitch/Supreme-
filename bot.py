@@ -3,7 +3,14 @@ import logging
 import os
 from pathlib import Path
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
+from telegram.ext import (
+    Application,
+    CallbackQueryHandler,
+    CommandHandler,
+    ContextTypes,
+    MessageHandler,
+    filters,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -79,20 +86,16 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         save_orders(orders)
         status = order.get("status", "Очікує перевірки")
         eta = order.get("eta")
-        text = f"📦 Заявка #{order_id}
-Статус: {status}"
+        text = f"📦 Заявка #{order_id}\nСтатус: {status}"
         if eta:
-            text += f"
-Строки доставки: {eta}"
+            text += f"\nСтроки доставки: {eta}"
         if order.get("reject_reason"):
-            text += f"
-Причина: {order['reject_reason']}"
+            text += f"\nПричина: {order['reject_reason']}"
         await msg.reply_text(text)
         return
 
     await msg.reply_text(
-        "Привіт! Це бот Supreme's Shop.
-"
+        "Привіт! Це бот Supreme's Shop.\n"
         "Перевірте статус замовлення командою /status <номер> або напишіть @managersupremeshop."
     )
 
@@ -109,11 +112,9 @@ async def cmd_status(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     if not order:
         await msg.reply_text(f"Заявку #{order_id} не знайдено.")
         return
-    text = f"📦 Заявка #{order_id}
-Статус: {order.get('status', 'Очікує')}"
+    text = f"📦 Заявка #{order_id}\nСтатус: {order.get('status', 'Очікує')}"
     if order.get("eta"):
-        text += f"
-Строки доставки: {order['eta']}"
+        text += f"\nСтроки доставки: {order['eta']}"
     await msg.reply_text(text)
 
 
@@ -134,8 +135,7 @@ async def cmd_new_order(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
     await send_to_admins(
         context,
-        f"🛍 Нова заявка #{order_id}
-{orders[order_id]['summary']}",
+        f"🛍 Нова заявка #{order_id}\n{orders[order_id]['summary']}",
         reply_markup=moderation_kb(order_id),
     )
 
@@ -186,8 +186,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             try:
                 await context.bot.send_message(
                     chat_id=buyer_chat_id,
-                    text=f"✅ Заявку #{order_id} перевірено та схвалено!
-Строки доставки: {text_val}.",
+                    text=f"✅ Заявку #{order_id} перевірено та схвалено!\nСтроки доставки: {text_val}.",
                 )
             except Exception:
                 pass
@@ -201,8 +200,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             try:
                 await context.bot.send_message(
                     chat_id=buyer_chat_id,
-                    text=f"❌ Заявку #{order_id} відхилено.
-Причина: {text_val}",
+                    text=f"❌ Заявку #{order_id} відхилено.\nПричина: {text_val}",
                 )
             except Exception:
                 pass
