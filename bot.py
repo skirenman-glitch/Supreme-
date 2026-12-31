@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import os
@@ -16,7 +17,8 @@ from telegram.ext import (
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "9247479920:AAGtnxxs-c_lUP7By22ooNq73FIcvnew238").strip()
+NL = chr(10)
+BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 ORDER_WEBHOOK_SECRET = os.getenv("ORDER_WEBHOOK_SECRET", "").strip()
 PORT = int(os.getenv("PORT", "10000"))
 
@@ -89,22 +91,21 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         order["buyer_chat_id"] = chat.id
         save_orders(orders)
         status = order.get("status", "Очікує перевірки")
-        eta = order.get("eta")
-        text = f"📦 Заявка #{order_id}
-Статус: {status}"
-        if eta:
-            text += f"
-Строки доставки: {eta}"
+        parts = [f"📦 Заявка #{order_id}", f"Статус: {status}"]
+        if order.get("eta"):
+            parts.append(f"Строки доставки: {order['eta']}")
         if order.get("reject_reason"):
-            text += f"
-Причина: {order['reject_reason']}"
-        await msg.reply_text(text)
+            parts.append(f"Причина: {order['reject_reason']}")
+        await msg.reply_text(NL.join(parts))
         return
 
     await msg.reply_text(
-        "Привіт! Це бот Supreme's Shop.
-"
-        "Перевірте статус замовлення командою /status <номер> або напишіть @managersupremeshop."
+        NL.join(
+            [
+                "Привіт! Це бот Supreme's Shop.",
+                "Перевірте статус замовлення командою /status <номер> або напишіть @managersupremeshop.",
+            ]
+        )
     )
 
 
@@ -120,12 +121,10 @@ async def cmd_status(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     if not order:
         await msg.reply_text(f"Заявку #{order_id} не знайдено.")
         return
-    text = f"📦 Заявка #{order_id}
-Статус: {order.get('status', 'Очікує')}"
+    parts = [f"📦 Заявка #{order_id}", f"Статус: {order.get('status', 'Очікує')}"]
     if order.get("eta"):
-        text += f"
-Строки доставки: {order['eta']}"
-    await msg.reply_text(text)
+        parts.append(f"Строки доставки: {order['eta']}")
+    await msg.reply_text(NL.join(parts))
 
 
 async def cmd_new_order(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -145,8 +144,7 @@ async def cmd_new_order(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
     await send_to_admins(
         context.bot,
-        f"🛍 Нова заявка #{order_id}
-{orders[order_id]['summary']}",
+        NL.join([f"🛍 Нова заявка #{order_id}", orders[order_id]["summary"]]),
         reply_markup=moderation_kb(order_id),
     )
 
@@ -197,8 +195,12 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             try:
                 await context.bot.send_message(
                     chat_id=buyer_chat_id,
-                    text=f"✅ Заявку #{order_id} перевірено та схвалено!
-Строки доставки: {text_val}.",
+                    text=NL.join(
+                        [
+                            f"✅ Заявку #{order_id} перевірено та схвалено!",
+                            f"Строки доставки: {text_val}.",
+                        ]
+                    ),
                 )
             except Exception:
                 pass
@@ -212,8 +214,12 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             try:
                 await context.bot.send_message(
                     chat_id=buyer_chat_id,
-                    text=f"❌ Заявку #{order_id} відхилено.
-Причина: {text_val}",
+                    text=NL.join(
+                        [
+                            f"❌ Заявку #{order_id} відхилено.",
+                            f"Причина: {text_val}",
+                        ]
+                    ),
                 )
             except Exception:
                 pass
@@ -289,8 +295,7 @@ async def handle_order(request: web.Request) -> web.Response:
         lines.extend(item_lines)
 
     if app_ref is not None:
-        await send_to_admins(app_ref.bot, "
-".join(lines), reply_markup=moderation_kb(order_id))
+        await send_to_admins(app_ref.bot, NL.join(lines), reply_markup=moderation_kb(order_id))
 
     return web.json_response({"ok": True, "id": order_id}, headers=cors_headers())
 
@@ -323,7 +328,6 @@ async def run_all() -> None:
     await tg_app.start()
     await tg_app.updater.start_polling()
     try:
-        import asyncio
         await asyncio.Event().wait()
     finally:
         await tg_app.updater.stop()
@@ -333,7 +337,6 @@ async def run_all() -> None:
 
 
 def main() -> None:
-    import asyncio
     asyncio.run(run_all())
 
 
