@@ -544,8 +544,8 @@
           <div class="note">Підтвердження та статус замовлення перевіряються в @supreme_suport_bot (заявки — лише для адміна).</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a class="manager-link" data-order-bot-link href="https://t.me/supreme_suport_bot?start=support" target="_blank" rel="noopener noreferrer">Перевірити статус у боті</a>
-          <a class="manager-link" data-support-bot-link href="https://t.me/supreme_suport_bot?start=support" target="_blank" rel="noopener noreferrer">Написати в підтримку</a>
+          <a class="manager-link" data-order-bot-link href="https://t.me/supreme_suport_bot" target="_blank" rel="noopener noreferrer">Написати в бот</a>
+          <a class="manager-link" data-support-bot-link href="https://t.me/managersupremeshop" target="_blank" rel="noopener noreferrer">Написати менеджеру</a>
         </div>
       </div>
     </section>
@@ -714,10 +714,10 @@
     </div>
 
     <div class="box" id="paymentStatusCheckBox">
-      <div class="note">Перевірити підтвердження замовлення можна тільки в боті @supreme_suport_bot.</div>
+      <div class="note">Після відправки заявки оберіть потрібну дію:</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a class="manager-link" data-order-bot-link href="https://t.me/supreme_suport_bot?start=support" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;">Перевірити статус у боті</a>
-        <a class="manager-link" data-support-bot-link href="https://t.me/supreme_suport_bot?start=support" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;">Написати в підтримку</a>
+        <a class="manager-link" id="payOpenBotBtn" data-order-bot-link href="https://t.me/supreme_suport_bot" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;">Написати в бот</a>
+        <a class="manager-link" id="payOpenManagerBtn" data-support-bot-link href="https://t.me/managersupremeshop" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;">Написати менеджеру</a>
       </div>
     </div>
   </aside>
@@ -811,7 +811,9 @@
       <!-- Settings & Telegram Bot Hook -->
       <div id="adminTabSettings" class="box" style="border:none;padding:0;display:none;">
         <label>Картка отримувача <input id="ownerCardInput" placeholder="5375..." /></label>
-        <label>Telegram менеджера (@username) <input id="managerUserInput" placeholder="@supreme_suport_bot" /></label>
+        <label>Бот перевірки статусу (@username) <input id="statusBotInput" placeholder="@supreme_suport_bot" /></label>
+        <label>Підтримка / друг (@username) <input id="supportUserInput" placeholder="@managersupremeshop" /></label>
+        <label>Telegram менеджера (сумісність) <input id="managerUserInput" placeholder="@supreme_suport_bot" /></label>
         <label>Telegram Bot Token (для заявок) <input id="tgTokenInput" placeholder="123456:ABC..." /></label>
         <label>Admin Chat ID <input id="tgChatInput" placeholder="123456789" /></label>
         <button type="button" class="primary" id="saveOwnerBtn">Зберегти</button>
@@ -842,7 +844,9 @@
 
   <script>
     (function () {
-      const DEFAULT_MANAGER = '@supreme_suport_bot';
+      const DEFAULT_STATUS_BOT = '@supreme_suport_bot';
+      const DEFAULT_SUPPORT_USER = '@managersupremeshop';
+      const DEFAULT_MANAGER = DEFAULT_STATUS_BOT;
       const SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
       const HELLSTAR_VARIANTS = Array.from({ length: 29 }, (_, i) => `#${i + 1}`);
 
@@ -915,6 +919,8 @@
         currentUser: safeLoad('sup_v5_user', null),
         orders: safeLoad('sup_v5_orders', []),
         ownerCard: localStorage.getItem('sup_v5_card') || '',
+        statusBotUsername: localStorage.getItem('sup_v5_status_bot') || DEFAULT_STATUS_BOT,
+        supportUsername: localStorage.getItem('sup_v5_support_user') || DEFAULT_SUPPORT_USER,
         managerUsername: localStorage.getItem('sup_v5_manager') || DEFAULT_MANAGER,
         tgToken: localStorage.getItem('sup_v5_tg_token') || '',
         tgChat: localStorage.getItem('sup_v5_tg_chat') || '',
@@ -1077,6 +1083,8 @@
           localStorage.setItem('sup_v5_user', JSON.stringify(state.currentUser));
           localStorage.setItem('sup_v5_orders', JSON.stringify(state.orders));
           localStorage.setItem('sup_v5_card', state.ownerCard);
+          localStorage.setItem('sup_v5_status_bot', state.statusBotUsername);
+          localStorage.setItem('sup_v5_support_user', state.supportUsername);
           localStorage.setItem('sup_v5_manager', state.managerUsername);
           localStorage.setItem('sup_v5_tg_token', state.tgToken);
           localStorage.setItem('sup_v5_tg_chat', state.tgChat);
@@ -1089,29 +1097,45 @@
       }
 
 
-      function buildSupportBotUrl(mode = 'support', orderId = '') {
-        const handle = normalizeManager(state.managerUsername).slice(1);
-        if (mode === 'order' && orderId) {
-          return `https://t.me/${handle}?start=order_${encodeURIComponent(String(orderId))}`;
-        }
-        return `https://t.me/${handle}?start=support`;
+      function normalizeHandle(raw, fallback) {
+        const clean = String(raw || fallback || '').trim().replace(/^@+/, '');
+        return '@' + (clean || String(fallback || '').replace(/^@+/, ''));
+      }
+
+      function buildStatusBotUrl(orderId = '') {
+        const botHandle = normalizeHandle(state.statusBotUsername, DEFAULT_STATUS_BOT).slice(1);
+        const cleanId = String(orderId || '').trim().replace(/^#/, '');
+        return cleanId
+          ? `https://t.me/${botHandle}?start=order_${encodeURIComponent(cleanId)}`
+          : `https://t.me/${botHandle}`;
+      }
+
+      function buildSupportUrl() {
+        const userHandle = normalizeHandle(state.supportUsername, DEFAULT_SUPPORT_USER).slice(1);
+        return `https://t.me/${userHandle}`;
       }
 
       function syncSupportBotLinks(orderId = '') {
-        const baseUrl = `https://t.me/${normalizeManager(state.managerUsername).slice(1)}`;
-        const supportUrl = buildSupportBotUrl('support');
+        const botLabel = normalizeHandle(state.statusBotUsername, DEFAULT_STATUS_BOT);
+        const supportLabel = normalizeHandle(state.supportUsername, DEFAULT_SUPPORT_USER);
+        const supportUrl = buildSupportUrl();
+        const oid = orderId || state.activeOrderId || (state.orders[0] && state.orders[0].id) || '';
+        const orderBotUrl = buildStatusBotUrl(oid);
+
         document.querySelectorAll('[data-manager-label]').forEach(el => {
-          el.textContent = normalizeManager(state.managerUsername);
+          el.textContent = supportLabel;
+        });
+        document.querySelectorAll('[data-status-bot-label]').forEach(el => {
+          el.textContent = botLabel;
         });
         document.querySelectorAll('[data-manager-link]').forEach(el => {
-          el.setAttribute('href', baseUrl);
+          el.setAttribute('href', supportUrl);
         });
         document.querySelectorAll('[data-support-bot-link]').forEach(el => {
           el.setAttribute('href', supportUrl);
         });
         document.querySelectorAll('[data-order-bot-link]').forEach(el => {
-          const oid = orderId || state.activeOrderId || (state.orders[0] && state.orders[0].id) || '';
-          el.setAttribute('href', oid ? buildSupportBotUrl('order', oid) : supportUrl);
+          el.setAttribute('href', orderBotUrl);
         });
       }
 
@@ -1284,6 +1308,8 @@
         document.getElementById('adminTabSettings').style.display = state.adminTab === 'settings' ? 'flex' : 'none';
 
         document.getElementById('ownerCardInput').value = state.ownerCard;
+        document.getElementById('statusBotInput').value = normalizeHandle(state.statusBotUsername, DEFAULT_STATUS_BOT);
+        document.getElementById('supportUserInput').value = normalizeHandle(state.supportUsername, DEFAULT_SUPPORT_USER);
         document.getElementById('managerUserInput').value = normalizeManager(state.managerUsername);
         document.getElementById('tgTokenInput').value = state.tgToken;
         document.getElementById('tgChatInput').value = state.tgChat;
@@ -1336,7 +1362,11 @@
           : `Картка ще не додана в налаштуваннях — напишіть менеджеру ${normalizeManager(state.managerUsername)} для отримання реквізитів.`;
         document.getElementById('copyCardMsg').textContent = '';
         document.getElementById('payReceiptInput').value = order.receipt || '';
+        if (order.status === 'Очікує оплати') {
+          document.getElementById('payConfirmStatus').innerHTML = '';
+        }
         applyOrderStatusUi(order);
+        syncSupportBotLinks(order.id);
       }
 
       const RENDER_BASE_URL = 'https://supreme-k333.onrender.com';
@@ -1787,8 +1817,8 @@
           localStorage.setItem(UI_STATE_KEY, JSON.stringify(prevUi));
         } catch (_) {}
         renderCart();
-        forwardToTelegram(order, `🛍 Нове замовлення #${order.id}`, 'new_order');
 
+        document.getElementById('payConfirmStatus').innerHTML = '';
         renderPaymentDrawer(order);
         openDrawer('paymentDrawer');
       });
@@ -1813,11 +1843,16 @@
         order.status = 'Очікує перевірки оплати';
         saveAll();
         forwardToTelegram({ ...order, id: String(order.id) }, `💸 Клієнт зазначив оплату по замовленню #${order.id}`, 'payment_submitted');
+        const botUrl = buildStatusBotUrl(order.id);
+        const managerUrl = buildSupportUrl();
         document.getElementById('payConfirmStatus').innerHTML = `
           <div class="order-success">
             <h3>Відправлено на перевірку!</h3>
-            <div>Замовлення <strong>#${order.id}</strong> · сума <strong>${order.requiredAmount} ₴</strong>.</div>
-            <div class="note">Перевірити підтвердження можна тільки в боті @supreme_suport_bot.</div>
+            <div>Номер заявки: <strong>#${order.id}</strong> · сума <strong>${order.requiredAmount} ₴</strong>.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+              <a class="manager-link" href="${botUrl}" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;">Написати в бот</a>
+              <a class="manager-link" href="${managerUrl}" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;">Написати менеджеру</a>
+            </div>
           </div>
         `;
         syncSupportBotLinks(order.id);
@@ -1887,12 +1922,16 @@
 
       document.getElementById('saveOwnerBtn').addEventListener('click', () => {
         state.ownerCard = document.getElementById('ownerCardInput').value.trim();
-        state.managerUsername = normalizeManager(document.getElementById('managerUserInput').value);
+        state.statusBotUsername = normalizeHandle(document.getElementById('statusBotInput').value, DEFAULT_STATUS_BOT);
+        state.supportUsername = normalizeHandle(document.getElementById('supportUserInput').value, DEFAULT_SUPPORT_USER);
+        state.managerUsername = state.statusBotUsername;
         state.tgToken = document.getElementById('tgTokenInput').value.trim();
         state.tgChat = document.getElementById('tgChatInput').value.trim();
         saveAll();
-document.getElementById('ownerSavedMsg').textContent = 'Збережено.';
+        syncSupportBotLinks(state.activeOrderId || '');
+        document.getElementById('ownerSavedMsg').textContent = 'Збережено.';
       });
+      syncSupportBotLinks(state.activeOrderId || '');
 renderCatalog();
       renderCart();
       renderAuth();
