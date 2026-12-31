@@ -18,7 +18,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 NL = chr(10)
-BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+BOT_TOKEN = os.getenv("BOT_TOKEN", "9247479920:AAGtnxxs-c_lUP7By22ooNq73FIcvnew238").strip()
 ORDER_WEBHOOK_SECRET = os.getenv("ORDER_WEBHOOK_SECRET", "").strip()
 PORT = int(os.getenv("PORT", "10000"))
 
