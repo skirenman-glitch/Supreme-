@@ -5,7 +5,7 @@ from aiohttp import web
 
 CATALOG_PATH = Path(os.getenv("CATALOG_PATH", "catalog.json"))
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
-MAX_BODY_BYTES = 100 * 1024 * 1024  # ~100 MB
+MAX_BODY_BYTES = 100 * 1024 * 1024
 
 
 def _cors_headers() -> dict[str, str]:
