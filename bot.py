@@ -8,7 +8,7 @@ from catalog_api import create_app
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("supreme_bot")
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+BOT_TOKEN = os.getenv("BOT_TOKEN", "9247479920:AAGtnxxs-c_lUP7By22ooNq73FIcvnew238").strip()
 PORT = int(os.getenv("PORT", "10000"))
 
 
